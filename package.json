@@ -1,0 +1,26 @@
+{
+  "name": "snapdiff",
+  "version": "0.1.0",
+  "description": "visual regression testing: screenshot your pages, diff them against approved baselines, review the changes",
+  "type": "module",
+  "bin": {
+    "snapdiff": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test dist/*.test.js",
+    "demo": "npm run build && node dist/cli.js run --config demo/snapdiff.config.json"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "pixelmatch": "^6.0.0",
+    "playwright": "1.63.0",
+    "pngjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pixelmatch": "^5.2.6",
+    "@types/pngjs": "^6.0.5",
+    "typescript": "^5.6.0"
+  }
+}
