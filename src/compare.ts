@@ -47,3 +47,42 @@ export function compare(base: PNG, cur: PNG, threshold: number): Result {
 // then flood fill neighbouring cells so a moved button becomes one box instead of 400 dots.
 const CELL = 16;
 
+export function findBoxes(diff: PNG, w: number, h: number): Box[] {
+    const cols = Math.ceil(w / CELL);
+    const rows = Math.ceil(h / CELL);
+    const hot = new Uint8Array(cols * rows);
+    for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+            const i = (y * w + x) * 4;
+            if (diff.data[i] === 230 && diff.data[i + 1] === 40 && diff.data[i + 2] === 40)
+                hot[Math.floor(y / CELL) * cols + Math.floor(x / CELL)] = 1;
+        }
+    const boxes: Box[] = [];
+    const seen = new Uint8Array(cols * rows);
+    for (let start = 0; start < hot.length; start++) {
+        if (!hot[start] || seen[start]) continue;
+        let x0 = cols, y0 = rows, x1 = 0, y1 = 0;
+        const stack = [start];
+        seen[start] = 1;
+        while (stack.length) {
+            const c = stack.pop()!;
+            const cx = c % cols, cy = (c - cx) / cols;
+            x0 = Math.min(x0, cx); y0 = Math.min(y0, cy);
+            x1 = Math.max(x1, cx); y1 = Math.max(y1, cy);
+            // 8 neighbours, so diagonal bits of the same change stay together
+            for (let dy = -1; dy <= 1; dy++)
+                for (let dx = -1; dx <= 1; dx++) {
+                    const nx = cx + dx, ny = cy + dy;
+                    if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+                    const n = ny * cols + nx;
+                    if (hot[n] && !seen[n]) { seen[n] = 1; stack.push(n); }
+                }
+        }
+        boxes.push({
+            x: x0 * CELL, y: y0 * CELL,
+            w: Math.min((x1 + 1) * CELL, w) - x0 * CELL,
+            h: Math.min((y1 + 1) * CELL, h) - y0 * CELL,
+        });
+    }
+    return boxes.sort((p, q) => q.w * q.h - p.w * p.h);
+}
