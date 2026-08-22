@@ -22,3 +22,34 @@ async function settle(page: Page, mask: string[] = []) {
         await page.locator(sel).evaluateAll((els) => els.forEach((e) => ((e as HTMLElement).style.visibility = "hidden")));
 }
 
+export async function shootAll(cfg: Config, outDir: string): Promise<string[]> {
+    mkdirSync(outDir, { recursive: true });
+    const browser = await chromium.launch(
+        process.env.SNAPDIFF_CHROMIUM ? { executablePath: process.env.SNAPDIFF_CHROMIUM } : {});
+    const done: string[] = [];
+    try {
+        for (const vp of cfg.viewports) {
+            const ctx = await browser.newContext({
+                viewport: { width: vp.width, height: vp.height },
+                deviceScaleFactor: 1,
+                reducedMotion: "reduce",
+                locale: "en-US",
+                timezoneId: "UTC",
+            });
+            const page = await ctx.newPage();
+            for (const p of cfg.pages) {
+                const url = cfg.baseUrl.replace(/\/$/, "") + "/" + p.path.replace(/^\//, "");
+                await page.goto(url, { waitUntil: "networkidle" });
+                await settle(page, p.mask);
+                const id = shotId(p.name, vp.name);
+                await page.screenshot({ path: join(outDir, id + ".png"), fullPage: true });
+                done.push(id);
+                console.log(`  shot ${id}`);
+            }
+            await ctx.close();
+        }
+    } finally {
+        await browser.close();
+    }
+    return done;
+}
