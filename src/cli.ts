@@ -64,3 +64,56 @@ async function run(cfg: Config): Promise<number> {
     return bad.length ? 1 : 0;
 }
 
+function approve(cfg: Config, ids: string[]) {
+    const d = dirs(cfg);
+    mkdirSync(d.baseline, { recursive: true });
+    if (ids.includes("--all")) ids = pngs(d.current);
+    for (const id of ids) {
+        const from = join(d.current, id + ".png");
+        if (!existsSync(from)) { console.error(`no current shot for ${id}, run "snapdiff run" first`); continue; }
+        copyFileSync(from, join(d.baseline, id + ".png"));
+        console.log(`approved ${id}`);
+    }
+}
+
+function review(cfg: Config) {
+    const types: Record<string, string> = { ".html": "text/html", ".png": "image/png", ".json": "application/json" };
+    const server = createServer((req, res) => {
+        const url = decodeURIComponent((req.url || "/").split("?")[0]);
+        if (url === "/api/ping") return res.end("ok");
+        if (req.method === "POST" && url.startsWith("/api/approve/")) {
+            const id = url.slice("/api/approve/".length);
+            if (!/^[\w.-]+@[\w.-]+$/.test(id)) { res.statusCode = 400; return res.end(); }
+            approve(cfg, [id]);
+            return res.end("ok");
+        }
+        // serve the .snapdiff folder, and never anything outside it
+        const file = normalize(join(cfg.dir, url === "/" ? "report/index.html" : url));
+        if (!file.startsWith(cfg.dir + sep) || !existsSync(file)) { res.statusCode = 404; return res.end(); }
+        res.setHeader("content-type", types[extname(file)] || "application/octet-stream");
+        res.end(readFileSync(file));
+    });
+    server.listen(4173, () => console.log("review on http://localhost:4173 (ctrl-c to stop)"));
+}
+
+async function main() {
+    const args = process.argv.slice(2);
+    const ci = args.indexOf("--config");
+    const file = ci >= 0 ? args.splice(ci, 2)[1] : "snapdiff.config.json";
+    const [cmd, ...rest] = args;
+    if (!cmd || cmd === "help" || cmd === "--help") { console.log(usage); return 0; }
+    let cfg: Config;
+    try {
+        cfg = loadConfig(file);
+    } catch (e) {
+        console.error(`snapdiff: ${(e as Error).message}`);
+        return 2;
+    }
+    if (cmd === "run") return run(cfg);
+    if (cmd === "approve") { approve(cfg, rest); return 0; }
+    if (cmd === "review") { review(cfg); return -1; }
+    console.error(usage);
+    return 2;
+}
+
+main().then((code) => { if (code >= 0) process.exit(code); }, (e) => { console.error(e); process.exit(2); });
