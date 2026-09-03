@@ -1,0 +1,7 @@
+{
+  "baseUrl": "./good",
+  "pages": [
+    { "name": "home", "path": "index.html" },
+    { "name": "pricing", "path": "pricing.html" }
+  ]
+}
