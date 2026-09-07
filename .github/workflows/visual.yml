@@ -1,0 +1,32 @@
+name: visual
+
+on: [push, pull_request]
+
+jobs:
+  snapdiff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build && npm test
+      # baselines are made on the same machine they're checked on: fonts render a bit
+      # differently on every OS, so a baseline from my laptop would fail here for nothing
+      - name: baseline from the good site
+        run: |
+          node dist/cli.js run --config demo/snapdiff.config.json || true
+          node dist/cli.js approve --config demo/snapdiff.config.json --all
+          node dist/cli.js run --config demo/snapdiff.config.json
+      - name: broken site gets caught
+        run: |
+          if SNAPDIFF_BASE_URL=./broken node dist/cli.js run --config demo/snapdiff.config.json; then
+            echo "snapdiff missed the planted bugs" && exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snapdiff-report
+          path: demo/.snapdiff
