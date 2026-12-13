@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.snapdiff/current/
+.snapdiff/diff/
+.snapdiff/report/
+.snapdiff/
+demo/.snapdiff/
